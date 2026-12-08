@@ -1523,6 +1523,58 @@ func TestRenderRealManifests(t *testing.T) {
 	}
 }
 
+func TestRenderUniversalJupyterLabImages(t *testing.T) {
+	const (
+		cpuLatest  = "quay.io/example/universal-cpu:3.7"
+		cudaLatest = "quay.io/example/universal-cuda:3.7"
+	)
+	t.Setenv("RELATED_IMAGE_ODH_WORKBENCH_JUPYTER_UNIVERSAL_CPU_PY312_C9S_IMAGE", cpuLatest)
+	t.Setenv("RELATED_IMAGE_ODH_WORKBENCH_JUPYTER_UNIVERSAL_CPU_PY312_IMAGE", cpuLatest)
+	t.Setenv("RELATED_IMAGE_ODH_WORKBENCH_JUPYTER_UNIVERSAL_CUDA_PY312_IMAGE", cudaLatest)
+
+	src := filepath.Join("..", "..", "opt", "manifests", "workbenches")
+	dst := filepath.Join(t.TempDir(), "workbenches")
+	if err := copyDir(src, dst); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, platform := range []string{"odh", "rhoai"} {
+		t.Run(platform, func(t *testing.T) {
+			dir := filepath.Join(dst, "workspacekinds", platform)
+			objects, err := renderKustomize(dir, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, obj := range objects {
+				if obj.GetKind() != "WorkspaceKind" || obj.GetName() != "jupyterlab" {
+					continue
+				}
+				options, _, err := unstructured.NestedSlice(obj.Object, "spec", "podTemplate", "options", "imageConfig", "values")
+				if err != nil || len(options) != 3 {
+					t.Fatalf("expected three JupyterLab image options, got %d: %v", len(options), err)
+				}
+				for i, want := range []struct{ id, image string }{
+					{"jupyter-universal-notebook:3.7", cpuLatest},
+					{"jupyter-universal-notebook:3.6", ""},
+					{"jupyter-universal-gpu-notebook:3.7", cudaLatest},
+				} {
+					option, ok := options[i].(map[string]any)
+					if !ok || option["id"] != want.id {
+						t.Fatalf("unexpected image option at index %d: %v", i, options[i])
+					}
+					image, _, err := unstructured.NestedString(option, "spec", "image")
+					if err != nil || (want.image != "" && image != want.image) ||
+						(want.image == "" && !strings.Contains(image, "@sha256:")) {
+						t.Errorf("option %s rendered image %q, want %q (or a bundled digest for 3.6): %v", want.id, image, want.image, err)
+					}
+				}
+				return
+			}
+			t.Fatal("missing JupyterLab WorkspaceKind")
+		})
+	}
+}
+
 // applyVerbs are authorized by server-side apply. Creating a missing object is
 // a create, and an existing object is a patch. SSA does not require update.
 var applyVerbs = []string{"create", "patch"}
