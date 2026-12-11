@@ -1,8 +1,4 @@
 approvers:
-  - harshad16
-  - jstourac
-  - thaorell
+  - workbenches-operator-approver
 reviewers:
-  - harshad16
-  - jstourac
-  - thaorell
+  - workbenches-operator-reviewer

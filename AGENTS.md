@@ -149,6 +149,7 @@ Registered in `internal/webhook/webhook.go` via `RegisterAllWebhooks`:
 ## CI
 
 GitHub Actions in `.github/workflows/`:
+- `api-contract.yml` — API contract CRD compatibility + coverage checks on PRs to `main` (RHOAIENG-103192)
 - `test.yml` — unit tests + Codecov; separate job for `TestRenderRealManifests`
 - `build.yml` — binary build
 - `lint.yml` — pre-commit, golangci-lint, go vet, go mod verify, kube-linter, helm-lint, chart sync/inventory verify, **verify-manifests** and **verify-generate** (ensure generated code is committed)
