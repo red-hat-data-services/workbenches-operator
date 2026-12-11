@@ -19,6 +19,7 @@ package controller
 import (
 	"context"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"sort"
@@ -28,9 +29,11 @@ import (
 	"github.com/go-logr/logr"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	networkingv1 "k8s.io/api/networking/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
@@ -254,6 +257,30 @@ func TestWriteParamsEnvRejectsControlCharacters(t *testing.T) {
 	}
 }
 
+func TestSetComponentLabelsNetworkPolicyPodSelector(t *testing.T) {
+	t.Parallel()
+
+	policy := &unstructured.Unstructured{Object: map[string]any{
+		"kind": kindNetworkPolicy,
+		"spec": map[string]any{"podSelector": map[string]any{"matchLabels": map[string]any{
+			"app":                   "odh-notebook-controller",
+			metadata.PartOfLabelKey: "odh-notebook-controller",
+		}}},
+	}}
+
+	setComponentLabels(policy)
+
+	got, found, err := unstructured.NestedStringMap(policy.Object, "spec", "podSelector", "matchLabels")
+	want := map[string]string{
+		"app":                      "odh-notebook-controller",
+		metadata.PartOfLabelKey:    metadata.ComponentLabelValue,
+		metadata.ComponentLabelKey: metadata.LabelTrue,
+	}
+	if err != nil || !found || !maps.Equal(got, want) {
+		t.Errorf("pod selector = %v (found=%t, err=%v), want %v", got, found, err, want)
+	}
+}
+
 func TestSetComponentLabels(t *testing.T) {
 	t.Run("adds labels to unlabeled object", func(t *testing.T) {
 		obj := &unstructured.Unstructured{}
@@ -378,7 +405,7 @@ func TestSetComponentLabels(t *testing.T) {
 		}
 	})
 
-	t.Run("does not patch selector for non-Deployment non-Service kinds", func(t *testing.T) {
+	t.Run("preserves the selector on an unrelated kind", func(t *testing.T) {
 		obj := &unstructured.Unstructured{
 			Object: map[string]any{
 				"apiVersion": "v1",
@@ -1371,6 +1398,66 @@ func TestRenderRealManifests(t *testing.T) {
 
 					t.Logf("rendered %d objects", len(objects))
 				})
+			}
+		})
+	}
+}
+
+// In 3.5.z the ODH notebook controller ships the webhook ingress policy.
+func TestRenderedNetworkPolicySelectsNotebookController(t *testing.T) {
+	const (
+		deploymentName = "odh-notebook-controller-manager"
+		policyName     = "odh-notebook-controller-odh-notebook-controller-allow-ingress"
+	)
+
+	for _, p := range []string{platform.OpenDataHub, platform.SelfManagedRhoai} {
+		t.Run(p, func(t *testing.T) {
+			namespace := platform.DefaultApplicationsNamespace(p)
+			workDir := t.TempDir()
+			if err := copyDir(filepath.Join("..", "..", "opt", "manifests", "workbenches"), filepath.Join(workDir, "workbenches")); err != nil {
+				t.Fatal(err)
+			}
+
+			var policy networkingv1.NetworkPolicy
+			var deployment appsv1.Deployment
+			params := map[string]string{paramSectionTitle: "Test", paramMLflowEnabled: "false", paramGatewayURL: ""}
+			for _, group := range manifestGroupsForPlatform(p) {
+				dir := filepath.Join(workDir, group)
+				if err := patchKustomizeNamespace(dir, namespace, logr.Discard()); err != nil {
+					t.Fatal(err)
+				}
+				objects, err := renderKustomize(dir, params)
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, obj := range objects {
+					setComponentLabels(obj)
+					var target any
+					switch {
+					case obj.GetKind() == kindNetworkPolicy && obj.GetName() == policyName:
+						target = &policy
+					case obj.GetKind() == kindDeployment && obj.GetName() == deploymentName:
+						target = &deployment
+					default:
+						continue
+					}
+					if err := runtime.DefaultUnstructuredConverter.FromUnstructured(obj.Object, target); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+
+			if policy.Namespace != namespace || deployment.Namespace != namespace {
+				t.Fatalf("expected policy %s and deployment %s in %s, got namespaces %q and %q",
+					policyName, deploymentName, namespace, policy.Namespace, deployment.Namespace)
+			}
+			selector, err := metav1.LabelSelectorAsSelector(&policy.Spec.PodSelector)
+			if err != nil {
+				t.Fatal(err)
+			}
+			podLabels := labels.Set(deployment.Spec.Template.Labels)
+			if selector.Empty() || !selector.Matches(podLabels) {
+				t.Errorf("%s selector %q must select %s pod labels %s", policy.Name, selector, deployment.Name, podLabels)
 			}
 		})
 	}
