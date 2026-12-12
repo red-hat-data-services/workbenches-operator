@@ -81,6 +81,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    outputs:
+      version: ${{ steps.extract-version.outputs.version }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -159,3 +161,71 @@ jobs:
             echo "- Version: \`$VERSION\`"
             echo "- URL: https://github.com/$REPO/releases/tag/$VERSION"
           } >> "$GITHUB_STEP_SUMMARY"
+
+  update-contract-baseline:
+    name: Update API contract baseline
+    needs: [detect-release, create-release]
+    if: ${{ needs.detect-release.outputs.is_release == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Update baseline-refs to the release commit
+        id: update
+        env:
+          RELEASE_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          CONTRACT_FILE=".github/workflows/api-contract.yml"
+          if [[ ! -f "$CONTRACT_FILE" ]]; then
+            echo "::error::$CONTRACT_FILE not found; cannot update the API contract baseline."
+            exit 1
+          fi
+
+          if grep -q "baseline-refs: $RELEASE_SHA" "$CONTRACT_FILE"; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "baseline-refs already points at $RELEASE_SHA; nothing to do."
+            exit 0
+          fi
+
+          COUNT=$(grep -c '^      baseline-refs: [0-9a-f]\{40\}$' "$CONTRACT_FILE")
+          if [[ "$COUNT" -lt 1 ]]; then
+            echo "::error::No baseline-refs entries found in $CONTRACT_FILE; expected at least one."
+            exit 1
+          fi
+
+          sed -i "s|^      baseline-refs: [0-9a-f]\{40\}$|      baseline-refs: $RELEASE_SHA|" "$CONTRACT_FILE"
+          echo "Updated $COUNT baseline-refs entr$( (( COUNT > 1 )) && echo ies || echo y ) to $RELEASE_SHA."
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Open baseline update PR
+        if: ${{ steps.update.outputs.changed == 'true' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_SHA: ${{ github.sha }}
+          VERSION: ${{ needs.create-release.outputs.version }}
+          BRANCH: automation/update-contract-baseline-${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git add .github/workflows/api-contract.yml
+          git commit -m "ci: update API contract baseline to release $VERSION"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" "$BRANCH"
+
+          gh pr create \
+            --repo "$REPO" \
+            --base main \
+            --head "$BRANCH" \
+            --title "ci: update API contract baseline to release $VERSION" \
+            --body "Updates the \`baseline-refs\` in \`.github/workflows/api-contract.yml\` to the \`$VERSION\` release commit \`$RELEASE_SHA\`, keeping the CRD compatibility check aligned with the newest GA release. Opened automatically by \`odh-workbenches-operator-release-tag.yaml\`."

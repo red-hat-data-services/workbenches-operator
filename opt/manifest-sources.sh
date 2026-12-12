@@ -14,10 +14,10 @@
 
 # ODH (upstream) Component Manifests
 declare -A ODH_COMPONENT_MANIFESTS=(
-    ["workbenches/kf-notebook-controller"]="opendatahub-io:kubeflow:v1.10.0-17@e075c5cd52a36ef5efb013cd011be3cf43cce86c:components/notebook-controller/config"
-    ["workbenches/odh-notebook-controller"]="opendatahub-io:kubeflow:v1.10.0-17@e075c5cd52a36ef5efb013cd011be3cf43cce86c:components/odh-notebook-controller/config"
+    ["workbenches/kf-notebook-controller"]="opendatahub-io:kubeflow:v1.10.0-18@c0bab7831bcb0a961e2515c76850a97bb3703855:components/notebook-controller/config"
+    ["workbenches/odh-notebook-controller"]="opendatahub-io:kubeflow:v1.10.0-18@c0bab7831bcb0a961e2515c76850a97bb3703855:components/odh-notebook-controller/config"
     ["workbenches/notebooks"]="opendatahub-io:notebooks:v1.50.0@98855910f8ab180f2558a444e3b5d4ece9c05047:manifests"
-    ["workbenches/workspaces-controller"]="opendatahub-io:workbenches:v2.0.2@7ab0f75042b67fdb9494ac82534774c6b30e77b1:workspaces/controller/manifests/kustomize"
+    ["workbenches/workspaces-controller"]="opendatahub-io:workbenches:v2.0.3@c58ab58285341b6c13fccc24a16c410ce994def2:workspaces/controller/manifests/kustomize"
 )
 
 # RHOAI (downstream) Component Manifests
