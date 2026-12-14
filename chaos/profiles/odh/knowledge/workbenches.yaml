@@ -266,6 +266,12 @@ components:
           opendatahub.io/notebook-image: "true"
       - apiVersion: image.openshift.io/v1
         kind: ImageStream
+        name: jupyter-universal-gpu-notebook
+        namespace: opendatahub
+        labels:
+          opendatahub.io/notebook-image: "true"
+      - apiVersion: image.openshift.io/v1
+        kind: ImageStream
         name: code-server-notebook
         namespace: opendatahub
         labels:
@@ -324,6 +330,12 @@ components:
         namespace: opendatahub
         labels:
           opendatahub.io/notebook-image: "true"
+      - apiVersion: image.openshift.io/v1
+        kind: ImageStream
+        name: runtime-universal-gpu
+        namespace: opendatahub
+        labels:
+          opendatahub.io/runtime-image: "true"
     dependencies:
       - workbenches-operator
     steadyState:

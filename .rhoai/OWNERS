@@ -1,0 +1,4 @@
+# API contract configuration: the descriptor and baseline commit keep the contract
+# checks honest, so changes need owner review (RHOAIENG-103192).
+approvers:
+  - workbenches-operator-approver
