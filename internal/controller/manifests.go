@@ -46,10 +46,11 @@ import (
 )
 
 const (
-	fieldOwner      = "workbenches-operator"
-	kindClusterRole = "ClusterRole"
-	kindDeployment  = "Deployment"
-	kindService     = "Service"
+	fieldOwner        = "workbenches-operator"
+	kindClusterRole   = "ClusterRole"
+	kindDeployment    = "Deployment"
+	kindNetworkPolicy = "NetworkPolicy"
+	kindService       = "Service"
 )
 
 // manifestGroupsForPlatform returns the kustomize root paths (relative to
@@ -450,6 +451,10 @@ func setComponentLabels(obj *unstructured.Unstructured) {
 		patchNestedLabels(obj, "spec", "template", "metadata", "labels")
 	case kindService:
 		patchNestedLabels(obj, "spec", "selector")
+	case kindNetworkPolicy:
+		// Kustomize adds the operand's part-of label to both the pod template and
+		// the policy selector. Keep them aligned when applying component labels.
+		patchNestedLabels(obj, "spec", "podSelector", "matchLabels")
 	}
 }
 
