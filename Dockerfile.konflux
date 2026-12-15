@@ -1,5 +1,5 @@
 ## Stage 1: Build the manager binary
-FROM registry.redhat.io/ubi9/go-toolset@sha256:831fdebca4c476fd1346372cb956d3080f9b6f438100c49f88088791dd3f5b92 AS builder
+FROM registry.redhat.io/ubi9/go-toolset@sha256:c789b3c990cffaea55fed05bbcbb878d678d59cb3cb0c2e679c7e39430add291 AS builder
 ARG TARGETOS
 ARG TARGETARCH
 
