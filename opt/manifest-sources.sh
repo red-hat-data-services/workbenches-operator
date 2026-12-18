@@ -22,8 +22,8 @@ declare -A ODH_COMPONENT_MANIFESTS=(
 
 # RHOAI (downstream) Component Manifests
 declare -A RHOAI_COMPONENT_MANIFESTS=(
-    ["workbenches/kf-notebook-controller"]="red-hat-data-services:kubeflow:rhoai-3.7-ea.1@f2fb973d9a7cdffec4ade04ddedf0ef3a8734e1f:components/notebook-controller/config"
-    ["workbenches/odh-notebook-controller"]="red-hat-data-services:kubeflow:rhoai-3.7-ea.1@f2fb973d9a7cdffec4ade04ddedf0ef3a8734e1f:components/odh-notebook-controller/config"
-    ["workbenches/notebooks"]="red-hat-data-services:notebooks:rhoai-3.7-ea.1@c524fc1797aa409b7e57839761f9974b6e4445a3:manifests"
-    ["workbenches/workspaces-controller"]="red-hat-data-services:workbenches:rhoai-3.7-ea.1@f84e7796318db14b4197165eb34bc468fd1c90e2:workspaces/controller/manifests/kustomize"
+    ["workbenches/kf-notebook-controller"]="red-hat-data-services:kubeflow:rhoai-3.7-ea.1@4e0c92cfddffb7d3c233bf288a6c0ba4485ceb8e:components/notebook-controller/config"
+    ["workbenches/odh-notebook-controller"]="red-hat-data-services:kubeflow:rhoai-3.7-ea.1@4e0c92cfddffb7d3c233bf288a6c0ba4485ceb8e:components/odh-notebook-controller/config"
+    ["workbenches/notebooks"]="red-hat-data-services:notebooks:rhoai-3.7-ea.1@a05d9ea1faf1fac70e2e0e8a363b74a3c0a20b60:manifests"
+    ["workbenches/workspaces-controller"]="red-hat-data-services:workbenches:rhoai-3.7-ea.1@53f92ea8441805fa4f2c7a6d7e4c0e38c720f16e:workspaces/controller/manifests/kustomize"
 )
